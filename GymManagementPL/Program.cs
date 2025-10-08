@@ -18,7 +18,7 @@ namespace GymManagementPL
                 //options.UseSqlServer(builder.Configuration["ConnectionStrings : DefaultConnection"]);
 
                 options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
-
+                //Used Way to get Connection String
             });
 
             var app = builder.Build();
