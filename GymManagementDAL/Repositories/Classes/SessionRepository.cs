@@ -1,6 +1,7 @@
 ﻿using GymManagementDAL.Data.Contexts;
 using GymManagementDAL.Entities;
 using GymManagementDAL.Repositories.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,37 +10,32 @@ using System.Threading.Tasks;
 
 namespace GymManagementDAL.Repositories.Classes
 {
-    public class SessionRepository : ISessionRepository
+    public class SessionRepository: GenericRepository<Session>, ISessionRepository
     {
-        private readonly GymDbContext _dbcontext;
+        private readonly GymDbContext _dbContext;
 
-        public SessionRepository(GymDbContext dbcontext)
+        public SessionRepository(GymDbContext dbContext) : base(dbContext)
         {
-            _dbcontext = dbcontext;
-        }
-        public int Add(Session session)
-        {
-            _dbcontext.Sessions.Add(session);
-            return _dbcontext.SaveChanges();
+            _dbContext = dbContext;
         }
 
-        public int Delete(int Id)
+        public IEnumerable<Session> GetAllSessionsWithTrainersAndCategories()
         {
-            var session = _dbcontext.Sessions.Find(Id);
-            if (session == null) return 0;
-
-            _dbcontext.Remove(session);
-            return _dbcontext.SaveChanges();
+            return _dbContext.Sessions.Include(X=>X.SessionTrainer)
+                .Include(X=>X.SessionCategory)
+                .ToList();
         }
 
-        public IEnumerable<Session> GetAll()=> _dbcontext.Sessions.ToList();
-
-        public Session? GetById(int id)=> _dbcontext.Sessions.Find(id);
-
-        public int Update(Session session)
+        public int GetCountOfBookedSlots(int sessionId)
         {
-            _dbcontext.Sessions.Update(session);
-            return _dbcontext.SaveChanges();
+            return _dbContext.MemberSessions.Count(X => X.SessionId == sessionId);
+        }
+
+        public Session? GetSessionByIdWithTrainersAndCategories(int id)
+        {
+            return _dbContext.Sessions.Include(X => X.SessionTrainer)
+                .Include(X => X.SessionCategory)
+                .FirstOrDefault(X=>X.Id == id);
         }
     }
 }
