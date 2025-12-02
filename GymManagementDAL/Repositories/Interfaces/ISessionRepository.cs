@@ -7,21 +7,11 @@ using System.Threading.Tasks;
 
 namespace GymManagementDAL.Repositories.Interfaces
 {
-    public interface ISessionRepository
+    public interface ISessionRepository : IGenericRepository<Session>
     {
-        // GetAll
-        IEnumerable<Session> GetAll();
+        IEnumerable<Session> GetAllSessionsWithTrainersAndCategories();
 
-        // Get By Id
-        Session? GetById(int id);
-
-        // Add
-        int Add(Session session);
-
-        // Update
-        int Update(Session session);
-
-        // Delete
-        int Delete(int id);
+        Session? GetSessionByIdWithTrainersAndCategories(int id);
+        int GetCountOfBookedSlots(int sessionId);
     }
 }
