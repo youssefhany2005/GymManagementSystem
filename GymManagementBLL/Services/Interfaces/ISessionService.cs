@@ -11,5 +11,9 @@ namespace GymManagementBLL.Services.Interfaces
     {
         IEnumerable<SessionViewModel> GetAllSessions();
         SessionViewModel? GetSessionById(int id);
+        bool CreateSession(CreateSessionViewModel createSession);
+        UpdateSessionViewModel GetSessionToUpdate(int id);
+        bool UpdateSession(int id, UpdateSessionViewModel updateSession);
+        bool DeleteSession(int id);
     }
 }

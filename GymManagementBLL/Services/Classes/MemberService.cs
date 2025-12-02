@@ -1,4 +1,5 @@
-﻿using GymManagementBLL.Services.Interfaces;
+﻿using AutoMapper;
+using GymManagementBLL.Services.Interfaces;
 using GymManagementBLL.ViewModels.MemberViewModel;
 using GymManagementDAL.Entities;
 using GymManagementDAL.Repositories.Classes;
@@ -11,13 +12,15 @@ using System.Threading.Tasks;
 
 namespace GymManagementBLL.Services.Classes
 {
-    internal class MemberService : IMemberService
+    public class MemberService : IMemberService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IMapper _mapper;
 
-        public MemberService(IUnitOfWork unitOfWork)
+        public MemberService(IUnitOfWork unitOfWork, IMapper mapper)
         {
             _unitOfWork = unitOfWork;
+            _mapper = mapper;
         }
 
         public IEnumerable<MemberViewModel> GetAllMembers()
@@ -25,17 +28,8 @@ namespace GymManagementBLL.Services.Classes
             var Members = _unitOfWork.GetRepository<Member>().GetAll();
             if (Members == null || !Members.Any()) return [];
 
-            #region Way 02
-            var MemberViewModels = Members.Select(X => new MemberViewModel()
-            {
-                Id = X.Id,
-                Name = X.Name,
-                Photo = X.Photo,
-                Email = X.Email,
-                PhoneNumber = X.Phone,
-                Gender = X.Gender.ToString()
-            });
-            #endregion
+            var MemberViewModels = _mapper.Map<IEnumerable<Member>, IEnumerable<MemberViewModel>>(Members);
+
             return MemberViewModels;
         }
 
@@ -43,33 +37,11 @@ namespace GymManagementBLL.Services.Classes
         {
             try
             {
-
-
                 if (IsEmailExist(createMember.Email) || IsPhoneExist(createMember.Phone)) return false;
 
-                var member = new Member()
-                {
-                    Name = createMember.Name,
-                    Email = createMember.Email,
-                    Phone = createMember.Phone,
-                    Gender = createMember.Gender,
-                    DateOfBirth = createMember.DateOfBirth,
-                    Address = new Address()
-                    {
-                        BuildingNumber = createMember.BuildingNumber,
-                        Street = createMember.Street,
-                        City = createMember.City
-                    },
-                    HealthRecord = new HealthRecord()
-                    {
-                        Weight = createMember.HealthRecordViewModel.Weight,
-                        Height = createMember.HealthRecordViewModel.Height,
-                        BloodType = createMember.HealthRecordViewModel.BloodType,
-                        Note = createMember.HealthRecordViewModel.Note
-                    },
+                var MappedMember = _mapper.Map<CreateMemberViewModel, Member>(createMember);
 
-                };
-                _unitOfWork.GetRepository<Member>().Add(member);
+                _unitOfWork.GetRepository<Member>().Add(MappedMember);
                 return _unitOfWork.SaveChanges() > 0;
             }
             catch
@@ -83,27 +55,18 @@ namespace GymManagementBLL.Services.Classes
             var member = _unitOfWork.GetRepository<Member>().GetById(MemberId);
             if (member == null) return null;
 
-            var viewModel = new MemberViewModel()
-            {
-                Name = member.Name,
-                Photo = member.Photo,
-                Email = member.Email,
-                PhoneNumber = member.Phone,
-                Gender = member.Gender.ToString(),
-                DateOfBirth = member.DateOfBirth.ToShortDateString(),
-                Address = $"{member.Address.BuildingNumber}, {member.Address.Street}, {member.Address.City}"
-            };
+            var memberViewModel = _mapper.Map<MemberViewModel>(member);
 
             var ActiveMemberShip = _unitOfWork.GetRepository<Membership>().GetAll(X => X.MemberId == MemberId && X.Status == "Active").FirstOrDefault();
 
             if (ActiveMemberShip is not null)
             {
-                viewModel.MembershipStartDate = ActiveMemberShip.CreatedAt.ToShortDateString();
-                viewModel.MembershipEndDate = ActiveMemberShip.EndDate.ToShortDateString();
+                memberViewModel.MembershipStartDate = ActiveMemberShip.CreatedAt.ToShortDateString();
+                memberViewModel.MembershipEndDate = ActiveMemberShip.EndDate.ToShortDateString();
                 var plan = _unitOfWork.GetRepository<Plan>().GetById(ActiveMemberShip.PlanId);
-                viewModel.PlanName = plan?.Name;
+                memberViewModel.PlanName = plan?.Name;
             }
-            return viewModel;
+            return memberViewModel;
         }
 
         public HealthRecordViewModel? GetMemberHealthRecordDetails(int MemberId)
@@ -112,13 +75,7 @@ namespace GymManagementBLL.Services.Classes
 
             if (memberHealthRecord == null) return null;
 
-            return new HealthRecordViewModel()
-            {
-                Weight = memberHealthRecord.Weight,
-                Height = memberHealthRecord.Height,
-                BloodType = memberHealthRecord.BloodType,
-                Note = memberHealthRecord.Note
-            };
+            return _mapper.Map<HealthRecordViewModel>(memberHealthRecord);
         }
 
         public MemberToUpdateViewModel? GetMemberToUpdate(int MemberId)
@@ -126,34 +83,25 @@ namespace GymManagementBLL.Services.Classes
             var member = _unitOfWork.GetRepository<Member>().GetById(MemberId);
             if (member == null) return null;
 
-            return new MemberToUpdateViewModel()
-            {
-                Photo = member.Photo,
-                Name = member.Name,
-                Email = member.Email,
-                BuildingNumber = member.Address.BuildingNumber,
-                Street = member.Address.Street,
-                City = member.Address.City,
-                Phone = member.Phone
-            };
+            return _mapper.Map<MemberToUpdateViewModel>(member);
         }
 
         public bool UpdateMemberDetails(int Id, MemberToUpdateViewModel memberToUpdate)
         {
             try
             {
-                if (IsEmailExist(memberToUpdate.Email) || IsPhoneExist(memberToUpdate.Phone)) return false;
+                var emailExist = _unitOfWork.GetRepository<Member>().GetAll(X => X.Email == memberToUpdate.Email && X.Id != Id).Any();
+
+                var phoneExist = _unitOfWork.GetRepository<Member>().GetAll(X => X.Phone == memberToUpdate.Phone && X.Id != Id).Any();
+
+                if (emailExist || phoneExist) return false;
 
                 var MemberRepo = _unitOfWork.GetRepository<Member>();
                 var member = MemberRepo.GetById(Id);
                 if (member == null) return false;
 
-                member.Email = memberToUpdate.Email;
-                member.Phone = memberToUpdate.Phone;
-                member.Address.BuildingNumber = memberToUpdate.BuildingNumber;
-                member.Address.Street = memberToUpdate.Street;
-                member.Address.City = memberToUpdate.City;
-                member.UpdatedAt = DateTime.Now;
+
+                _mapper.Map(memberToUpdate, member);
 
                 MemberRepo.Update(member);
                 return _unitOfWork.SaveChanges() > 0;
@@ -173,8 +121,15 @@ namespace GymManagementBLL.Services.Classes
                 var member = _unitOfWork.GetRepository<Member>().GetById(MemberId);
                 if (member == null) return false;
 
-                var HasActiveMemberSession = _unitOfWork.GetRepository<MemberSession>().GetAll(X => X.MemberId == MemberId && X.Session.StartDate > DateTime.Now).Any();
-                if (HasActiveMemberSession) return false;
+                var SessionsIds = _unitOfWork.GetRepository<MemberSession>().GetAll(X => X.MemberId == MemberId).Select(X => X.SessionId);
+
+                var ActiveMemberSession = _unitOfWork.GetRepository<Session>().GetAll(X => SessionsIds.Contains(X.Id) && X.StartDate > DateTime.Now).Any();
+
+
+
+                if (ActiveMemberSession) return false;
+
+
 
                 var memberShipRepo = _unitOfWork.GetRepository<Membership>();
                 var memberShips = memberShipRepo.GetAll(X => X.MemberId == MemberId);
@@ -196,7 +151,6 @@ namespace GymManagementBLL.Services.Classes
             }
         }
 
-        
         #region Helper Methods
         private bool IsEmailExist(string email)
         {
@@ -207,8 +161,6 @@ namespace GymManagementBLL.Services.Classes
         {
             return _unitOfWork.GetRepository<Member>().GetAll(X => X.Phone == phone).Any();
         }
-
-        
         #endregion
     }
 }

@@ -17,7 +17,7 @@ namespace GymManagementBLL.Services.Interfaces
 
         UpdateTrainerViewModel? GetTrainerToUpdate(int TrainerId);
 
-        bool UpdateTrainerDetails(int TrainerId, UpdateTrainerViewModel MemberToUpdate);
+        bool UpdateTrainerDetails(int TrainerId, UpdateTrainerViewModel TrainerToUpdate);
 
         bool RemoveTrainer(int TrainerId);
     }
