@@ -11,6 +11,7 @@ using Microsoft.Extensions.Options;
 
 namespace GymManagementPL
 {
+
     public class Program
     {
         public static void Main(string[] args)
