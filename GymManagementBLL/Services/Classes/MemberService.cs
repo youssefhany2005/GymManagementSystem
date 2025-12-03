@@ -1,4 +1,5 @@
 ﻿using AutoMapper;
+using GymManagementBLL.Services.Attachments;
 using GymManagementBLL.Services.Interfaces;
 using GymManagementBLL.ViewModels.MemberViewModels;
 using GymManagementDAL.Entities;
@@ -16,13 +17,14 @@ namespace GymManagementBLL.Services.Classes
     {
         private readonly IUnitOfWorks _unitOfWorks;
         private readonly IMapper _mapper;
+        private readonly IAttachmentService _attachment;
 
-        public MemberService(IUnitOfWorks unitOfWorks, IMapper mapper)
+        public MemberService(IUnitOfWorks unitOfWorks, IMapper mapper , IAttachmentService attachment)
         {
             _unitOfWorks = unitOfWorks;
             _mapper = mapper;
+            _attachment = attachment;
         }
-
         public IEnumerable<MemberViewModel> GetAllMembers()
         {
             var Members = _unitOfWorks.GetRepository<Member>().GetAll();
@@ -32,30 +34,39 @@ namespace GymManagementBLL.Services.Classes
 
             return MemberViewModels;
         }
-
         public bool CreateMember(CreateMemberViewModel createMember)
         {
             try
             {
                 if (IsEmailExist(createMember.Email) || IsPhoneExist(createMember.Phone)) return false;
 
-                var MappedMember = _mapper.Map<CreateMemberViewModel, Member>(createMember);
+                var PhotoName = _attachment.Upload("Members", createMember.PhotoFile);
 
-                _unitOfWorks.GetRepository<Member>().Add(MappedMember);
-                return _unitOfWorks.SaveChanges() > 0;
+                if (string.IsNullOrEmpty(PhotoName)) return false;
+
+                var Member = _mapper.Map<CreateMemberViewModel, Member>(createMember);
+                Member.Photo = PhotoName;
+
+
+                _unitOfWorks.GetRepository<Member>().Add(Member);
+                var IsCreated = _unitOfWorks.SaveChanges() > 0;
+                if (!IsCreated)
+                {
+                    _attachment.Delete(PhotoName, "Member");
+                }
+                return IsCreated;
             }
             catch
             {
                 return false;
             }
         }
-
         public MemberViewModel? GetMemberDetails(int MemberId)
         {
             var member = _unitOfWorks.GetRepository<Member>().GetById(MemberId);
             if (member == null) return null;
 
-            var  memberViewModel = _mapper.Map<MemberViewModel>(member);
+            var memberViewModel = _mapper.Map<MemberViewModel>(member);
 
             var ActiveMemberShip = _unitOfWorks.GetRepository<MemberShip>().GetAll(X => X.MemberId == MemberId && X.Status == "Active").FirstOrDefault();
 
@@ -99,7 +110,7 @@ namespace GymManagementBLL.Services.Classes
                 var MemberRepo = _unitOfWorks.GetRepository<Member>();
                 var member = MemberRepo.GetById(Id);
                 if (member == null) return false;
-                 
+
 
                 _mapper.Map(memberToUpdate, member);
 
@@ -111,7 +122,6 @@ namespace GymManagementBLL.Services.Classes
             {
                 return false;
             }
-
         }
 
         public bool RemoveMember(int MemberId)
@@ -125,11 +135,7 @@ namespace GymManagementBLL.Services.Classes
 
                 var ActiveMemberSession = _unitOfWorks.GetRepository<Session>().GetAll(X => SessionsIds.Contains(X.Id) && X.StartDate > DateTime.Now).Any();
 
-
-
                 if (ActiveMemberSession) return false;
-
-
 
                 var memberShipRepo = _unitOfWorks.GetRepository<MemberShip>();
                 var memberShips = memberShipRepo.GetAll(X => X.MemberId == MemberId);
@@ -141,16 +147,20 @@ namespace GymManagementBLL.Services.Classes
                         memberShipRepo.Delete(memberShip);
                     }
                 }
-
                 _unitOfWorks.GetRepository<Member>().Delete(member);
-                return _unitOfWorks.SaveChanges() > 0;
+                var IsDeleted = _unitOfWorks.SaveChanges() > 0;
+
+                if (IsDeleted)
+                {
+                    _attachment.Delete(member.Photo, "Members");
+                }
+                return IsDeleted;
             }
             catch
             {
                 return false;
             }
         }
-
         #region Helper Methods
         private bool IsEmailExist(string email)
         {

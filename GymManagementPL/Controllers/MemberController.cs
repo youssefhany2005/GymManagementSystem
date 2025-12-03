@@ -1,9 +1,12 @@
 ﻿using GymManagementBLL.Services.Interfaces;
 using GymManagementBLL.ViewModels.MemberViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GymManagementPL.Controllers
 {
+    [Authorize(Roles = "SuperAdmin")]
+
     public class MemberController : Controller
     {
         private readonly IMemberService _memberService;
@@ -20,7 +23,7 @@ namespace GymManagementPL.Controllers
         }
         #endregion
 
-        #region GetMember Data
+        #region Get Member Details
         public ActionResult MemberDetails(int id)
         {
             if (id <= 0)
@@ -39,9 +42,9 @@ namespace GymManagementPL.Controllers
             }
             return View(Member);
         }
-        #endregion
+        #endregion  
 
-        #region Get Health Record
+        #region Get HealthRecord Details
         public ActionResult HealthRecordDetails(int id)
         {
             if (id <= 0)
@@ -62,7 +65,7 @@ namespace GymManagementPL.Controllers
         }
         #endregion
 
-        #region Add Member
+        #region Create Member
         public ActionResult Create()
         {
             return View();
